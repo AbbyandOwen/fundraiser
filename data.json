@@ -2,5 +2,19 @@
   "title": "Abby & Owen Czech Republic Support Raising",
   "raised": 7295,
   "goal": 10133,
-  "updatedAt": "2026-12-03T03:48:37.713Z"
+  "updatedAt": "2026-12-03T03:48:37.713Z",
+  "allocations": [
+    {
+      "label": "MAP/MAP HSA 2025 Premium Allocation",
+      "amount": 1565
+    },
+    {
+      "label": "Retirement Contributions - FCMM",
+      "amount": 665
+    },
+    {
+      "label": "Service Allocation - National Office",
+      "amount": 1225
+    }
+  ]
 }
