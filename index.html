@@ -205,6 +205,13 @@ h1.title{
   font-variant-numeric:tabular-nums;
   color:var(--ink);
 }
+.alloc-total small{
+  font-family:'Karla',ui-sans-serif,system-ui,sans-serif;
+  font-size:13px;
+  font-weight:500;
+  color:var(--ink-soft);
+  margin-left:6px;
+}
 .alloc-sub{
   margin-top:2px;
   font-size:13px;
@@ -478,7 +485,11 @@ function renderAlloc(state){
   if (sig === allocSig) return;
   allocSig = sig;
 
-  document.getElementById('allocTotal').textContent = fmtMoney.format(total);
+  var allocTotalEl = document.getElementById('allocTotal');
+  allocTotalEl.textContent = fmtMoney.format(total);
+  var allocSmall = document.createElement('small');
+  allocSmall.textContent = 'per month';
+  allocTotalEl.appendChild(allocSmall);
   var sub = 'Allocated across ' + items.length + (items.length === 1 ? ' benefit' : ' benefits');
   if (state.goal > 0) sub += ' \u00b7 ' + Math.round(total / state.goal * 100) + '% of the ' + fmtMoney.format(state.goal) + ' goal';
   document.getElementById('allocSub').textContent = sub;
