@@ -249,6 +249,74 @@ h1.title{
   font-weight:700;
   font-variant-numeric:tabular-nums;
 }
+
+.budget{
+  margin-top:28px;
+  padding-top:24px;
+  border-top:1px solid var(--line);
+}
+.budget[hidden]{ display:none; }
+.budget-total{
+  margin-top:6px;
+  font-family:'Big Shoulders Display',sans-serif;
+  font-weight:700;
+  font-size:28px;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+}
+.budget-total small{
+  font-family:'Karla',ui-sans-serif,system-ui,sans-serif;
+  font-size:13px;
+  font-weight:500;
+  color:var(--ink-soft);
+  margin-left:6px;
+}
+.budget-table{
+  width:100%;
+  table-layout:fixed;
+  border-collapse:collapse;
+  margin-top:14px;
+  font-variant-numeric:tabular-nums;
+}
+.budget-table th{
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--ink-soft);
+  text-align:right;
+  padding:0 0 8px 12px;
+}
+.budget-table th:first-child{ text-align:left; padding-left:0; }
+.budget-table th:nth-child(2){ width:84px; }
+.budget-table th:nth-child(3){ width:96px; }
+.budget-table td{
+  padding:11px 0;
+  vertical-align:top;
+  border-top:1px solid var(--line);
+}
+.budget-table td.num{
+  text-align:right;
+  font-size:14px;
+  font-weight:700;
+  white-space:nowrap;
+  padding-left:12px;
+}
+.budget-table td.yr{ color:var(--ink-soft); font-weight:500; }
+.budget-name{ font-size:14px; font-weight:500; line-height:1.35; }
+.budget-track{
+  margin-top:8px;
+  height:6px;
+  border-radius:999px;
+  background:var(--paper);
+  border:1px solid var(--line);
+  overflow:hidden;
+}
+.budget-fill{
+  height:100%;
+  background:var(--moss);
+  border-radius:999px;
+}
 </style>
 </head>
 <body>
@@ -281,6 +349,15 @@ h1.title{
         <span class="stat-value" id="goalValue">$0</span>
       </div>
     </div>
+
+    <section class="budget" id="budget" hidden aria-labelledby="budgetTitle">
+      <div class="eyebrow" id="budgetTitle">Where the goal goes</div>
+      <div class="budget-total" id="budgetTotal"></div>
+      <table class="budget-table">
+        <thead><tr><th scope="col">Category</th><th scope="col">Monthly</th><th scope="col">Yearly</th></tr></thead>
+        <tbody id="budgetBody"></tbody>
+      </table>
+    </section>
 
     <section class="alloc" id="alloc" hidden aria-labelledby="allocTitle">
       <div class="eyebrow" id="allocTitle">Included benefits</div>
@@ -327,7 +404,58 @@ function paint(state){
   } else {
     meta.textContent = '';
   }
+  renderBudget(state);
   renderAlloc(state);
+}
+
+var budgetSig = '';
+function renderBudget(state){
+  var section = document.getElementById('budget');
+  var items = (state.budget || []).filter(function(b){
+    return b && b.label && typeof b.monthly === 'number' && b.monthly >= 0;
+  });
+  if (!items.length){ section.hidden = true; budgetSig = ''; return; }
+  section.hidden = false;
+  var sig = JSON.stringify(items);
+  if (sig === budgetSig) return;
+  budgetSig = sig;
+
+  var total = items.reduce(function(s, b){ return s + b.monthly; }, 0);
+  var totalEl = document.getElementById('budgetTotal');
+  totalEl.textContent = fmtMoney.format(total);
+  var small = document.createElement('small');
+  small.textContent = 'per month';
+  totalEl.appendChild(small);
+
+  var body = document.getElementById('budgetBody');
+  body.textContent = '';
+  items.forEach(function(b){
+    var yearly = (typeof b.yearly === 'number') ? b.yearly : b.monthly * 12;
+    var tr = document.createElement('tr');
+
+    var nameTd = document.createElement('td');
+    var nm = document.createElement('div');
+    nm.className = 'budget-name';
+    nm.textContent = b.label;
+    var track = document.createElement('div');
+    track.className = 'budget-track';
+    var fill = document.createElement('div');
+    fill.className = 'budget-fill';
+    fill.style.width = (total > 0 ? (b.monthly / total * 100) : 0).toFixed(1) + '%';
+    track.appendChild(fill);
+    nameTd.appendChild(nm);
+    nameTd.appendChild(track);
+
+    var mTd = document.createElement('td');
+    mTd.className = 'num';
+    mTd.textContent = fmtMoney.format(b.monthly);
+    var yTd = document.createElement('td');
+    yTd.className = 'num yr';
+    yTd.textContent = fmtMoney.format(yearly);
+
+    tr.appendChild(nameTd); tr.appendChild(mTd); tr.appendChild(yTd);
+    body.appendChild(tr);
+  });
 }
 
 var allocSig = '';
