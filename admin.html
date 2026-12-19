@@ -248,6 +248,33 @@ form{
 }
 .ghost-btn:hover{ color:var(--amber-deep); border-color:var(--amber-deep); }
 .alloc-total-hint{ font-size:13px; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+
+.bud-row{
+  display:grid;
+  grid-template-columns:1fr 1fr 36px;
+  gap:8px;
+  align-items:center;
+  padding-bottom:10px;
+  border-bottom:1px solid var(--line);
+}
+.bud-row .bud-label{ grid-column:1 / -1; }
+.bud-row input{
+  font-family:'Karla',sans-serif;
+  font-size:15px;
+  font-weight:500;
+  color:var(--ink);
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:10px 12px;
+  font-variant-numeric:tabular-nums;
+  width:100%;
+  min-width:0;
+}
+.bud-row input:focus-visible{
+  outline:2px solid var(--focus);
+  outline-offset:1px;
+}
 </style>
 </head>
 <body>
@@ -285,6 +312,18 @@ form{
           <label for="fGoal">Goal</label>
           <input id="fGoal" type="number" min="1" step="1" inputmode="decimal" required>
         </div>
+      </div>
+
+      <hr class="divider">
+
+      <div class="field">
+        <label>Where the goal goes</label>
+        <span class="hint">The monthly budget behind the goal. Yearly is optional; if left blank it shows as monthly &times; 12. Leave empty to hide the section.</span>
+      </div>
+      <div class="alloc-rows" id="budgetRows"></div>
+      <div class="alloc-foot">
+        <button type="button" class="ghost-btn" id="addBudget">+ Add a category</button>
+        <span class="alloc-total-hint" id="budgetTotalHint"></span>
       </div>
 
       <hr class="divider">
@@ -408,6 +447,87 @@ document.getElementById('addAlloc').addEventListener('click', function(){
 });
 goalEl.addEventListener('input', updateAllocTotal);
 
+var budgetRowsEl = document.getElementById('budgetRows');
+var budgetTotalHint = document.getElementById('budgetTotalHint');
+var budgetLoaded = false;
+
+function updateBudgetTotal(){
+  var total = 0, n = 0;
+  Array.prototype.forEach.call(budgetRowsEl.children, function(row){
+    var v = parseFloat(row.querySelector('.bud-m').value);
+    if (v >= 0){ total += v; n++; }
+  });
+  var goal = parseFloat(goalEl.value);
+  var txt = '';
+  if (n){
+    txt = 'Monthly total ' + fmtMoney.format(total);
+    if (goal > 0) txt += Math.abs(total - goal) < 0.5 ? ' \u00b7 matches goal' : ' \u00b7 goal is ' + fmtMoney.format(goal);
+  }
+  budgetTotalHint.textContent = txt;
+}
+
+function addBudgetRow(label, monthly, yearly){
+  var row = document.createElement('div');
+  row.className = 'bud-row';
+  var l = document.createElement('input');
+  l.type = 'text'; l.maxLength = 80; l.placeholder = 'Category (e.g. Salary)'; l.className = 'bud-label';
+  l.setAttribute('aria-label', 'Category name');
+  l.value = label || '';
+  var m = document.createElement('input');
+  m.type = 'number'; m.min = '0'; m.step = '1'; m.inputMode = 'decimal'; m.placeholder = 'Monthly'; m.className = 'bud-m';
+  m.setAttribute('aria-label', 'Monthly amount in dollars');
+  m.value = (monthly === undefined || monthly === null) ? '' : monthly;
+  var y = document.createElement('input');
+  y.type = 'number'; y.min = '0'; y.step = '1'; y.inputMode = 'decimal'; y.placeholder = 'Yearly (auto)'; y.className = 'bud-y';
+  y.setAttribute('aria-label', 'Yearly amount in dollars, optional');
+  y.value = (yearly === undefined || yearly === null) ? '' : yearly;
+  var x = document.createElement('button');
+  x.type = 'button'; x.className = 'icon-btn'; x.textContent = '\u00d7';
+  x.setAttribute('aria-label', 'Remove this category');
+  m.addEventListener('input', updateBudgetTotal);
+  x.addEventListener('click', function(){ row.remove(); updateBudgetTotal(); });
+  row.appendChild(l); row.appendChild(m); row.appendChild(y); row.appendChild(x);
+  budgetRowsEl.appendChild(row);
+  updateBudgetTotal();
+  return l;
+}
+
+function setBudgetRows(items){
+  budgetRowsEl.textContent = '';
+  (items || []).forEach(function(i){ addBudgetRow(i.label, i.monthly, i.yearly); });
+  budgetLoaded = true;
+  updateBudgetTotal();
+}
+
+// returns an array, or null (and sets an error status) if a line is invalid
+function readBudgetRows(){
+  var items = [];
+  var rows = Array.prototype.slice.call(budgetRowsEl.children);
+  for (var i = 0; i < rows.length; i++){
+    var label = rows[i].querySelector('.bud-label').value.trim();
+    var rawM = rows[i].querySelector('.bud-m').value;
+    var rawY = rows[i].querySelector('.bud-y').value;
+    if (!label && rawM === '' && rawY === '') continue;
+    if (!label){ setStatus('Give every budget category a name, or remove the empty one.', 'error'); return null; }
+    var m = parseFloat(rawM);
+    if (!(m >= 0)){ setStatus('Enter a monthly amount for \u201c' + label + '\u201d.', 'error'); return null; }
+    var item = { label: label, monthly: m };
+    if (rawY !== ''){
+      var yv = parseFloat(rawY);
+      if (!(yv >= 0)){ setStatus('The yearly amount for \u201c' + label + '\u201d must be zero or more.', 'error'); return null; }
+      item.yearly = yv;
+    }
+    items.push(item);
+  }
+  return items;
+}
+
+document.getElementById('addBudget').addEventListener('click', function(){
+  budgetLoaded = true;
+  addBudgetRow('', null, null).focus();
+});
+goalEl.addEventListener('input', updateBudgetTotal);
+
 function loadCurrent(){
   var token = tokenEl.value.trim();
   if (!token){ return; }
@@ -423,6 +543,7 @@ function loadCurrent(){
     raisedEl.value = content.raised;
     goalEl.value = content.goal;
     setAllocRows(content.allocations);
+    setBudgetRows(content.budget);
     setStatus('');
   }).catch(function(err){
     if (err && err.status === 401){
@@ -459,6 +580,8 @@ form.addEventListener('submit', function(ev){
 
   var allocItems = readAllocRows();
   if (allocItems === null) return;
+  var budgetItems = readBudgetRows();
+  if (budgetItems === null) return;
 
   saveBtn.disabled = true;
   setStatus('Publishing…');
@@ -480,6 +603,7 @@ form.addEventListener('submit', function(ev){
     // Only overwrite the benefits list if this page actually loaded/edited it,
     // so saving can never wipe it by accident.
     if (allocLoaded) newState.allocations = allocItems;
+    if (budgetLoaded) newState.budget = budgetItems;
     var body = {
       message: 'Update data.json via admin page',
       content: b64EncodeUtf8(JSON.stringify(newState, null, 2) + '\n'),
