@@ -31,6 +31,7 @@
   --moss:     #4B6357;
   --line:     #E3D9C4;
   --shadow:   rgba(22,33,62,0.10);
+  --seg1:#4B6357; --seg2:#B9791F; --seg3:#C1572B; --seg4:#3A4468; --seg5:#8A7B52; --seg6:#5F83A8;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -44,6 +45,7 @@
     --moss:     #8FB0A0;
     --line:     #2B3255;
     --shadow:   rgba(0,0,0,0.35);
+    --seg1:#8FB0A0; --seg2:#F0B65C; --seg3:#E17A4C; --seg4:#9AA6D0; --seg5:#C2A878; --seg6:#7FA6C9;
   }
 }
 
@@ -188,6 +190,65 @@ h1.title{
   font-size:12px;
   color:var(--ink-soft);
 }
+
+.alloc{
+  margin-top:28px;
+  padding-top:24px;
+  border-top:1px solid var(--line);
+}
+.alloc[hidden]{ display:none; }
+.alloc-total{
+  margin-top:6px;
+  font-family:'Big Shoulders Display',sans-serif;
+  font-weight:700;
+  font-size:28px;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+}
+.alloc-sub{
+  margin-top:2px;
+  font-size:13px;
+  color:var(--ink-soft);
+}
+.alloc-bar{
+  display:flex;
+  gap:2px;
+  height:14px;
+  margin-top:16px;
+  border-radius:999px;
+  overflow:hidden;
+}
+.alloc-seg{ flex:1 1 0; min-width:4px; }
+.alloc-list{
+  list-style:none;
+  margin:16px 0 0;
+  padding:0;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.alloc-item{
+  display:grid;
+  grid-template-columns:12px 1fr auto;
+  gap:10px;
+  align-items:baseline;
+}
+.alloc-swatch{
+  width:12px;
+  height:12px;
+  border-radius:3px;
+  align-self:center;
+}
+.alloc-name{
+  font-size:14px;
+  font-weight:500;
+  line-height:1.35;
+}
+.alloc-amt{
+  font-size:14px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
 </style>
 </head>
 <body>
@@ -220,6 +281,14 @@ h1.title{
         <span class="stat-value" id="goalValue">$0</span>
       </div>
     </div>
+
+    <section class="alloc" id="alloc" hidden aria-labelledby="allocTitle">
+      <div class="eyebrow" id="allocTitle">Included benefits</div>
+      <div class="alloc-total" id="allocTotal"></div>
+      <div class="alloc-sub" id="allocSub"></div>
+      <div class="alloc-bar" id="allocBar" role="img"></div>
+      <ul class="alloc-list" id="allocList"></ul>
+    </section>
 
     <div class="meta" id="metaLine"></div>
   </div>
@@ -258,6 +327,57 @@ function paint(state){
   } else {
     meta.textContent = '';
   }
+  renderAlloc(state);
+}
+
+var allocSig = '';
+function renderAlloc(state){
+  var section = document.getElementById('alloc');
+  var items = (state.allocations || []).filter(function(a){
+    return a && a.label && typeof a.amount === 'number' && a.amount > 0;
+  });
+  if (!items.length){ section.hidden = true; allocSig = ''; return; }
+
+  var total = items.reduce(function(s, a){ return s + a.amount; }, 0);
+  var sig = JSON.stringify([items, state.goal]);
+  section.hidden = false;
+  if (sig === allocSig) return;
+  allocSig = sig;
+
+  document.getElementById('allocTotal').textContent = fmtMoney.format(total);
+  var sub = 'Allocated across ' + items.length + (items.length === 1 ? ' benefit' : ' benefits');
+  if (state.goal > 0) sub += ' \u00b7 ' + Math.round(total / state.goal * 100) + '% of the ' + fmtMoney.format(state.goal) + ' goal';
+  document.getElementById('allocSub').textContent = sub;
+
+  var bar = document.getElementById('allocBar');
+  var list = document.getElementById('allocList');
+  bar.textContent = '';
+  list.textContent = '';
+  var aria = [];
+  items.forEach(function(a, i){
+    var color = 'var(--seg' + ((i % 6) + 1) + ')';
+    var seg = document.createElement('div');
+    seg.className = 'alloc-seg';
+    seg.style.flexGrow = a.amount;
+    seg.style.background = color;
+    bar.appendChild(seg);
+
+    var li = document.createElement('li');
+    li.className = 'alloc-item';
+    var sw = document.createElement('span');
+    sw.className = 'alloc-swatch';
+    sw.style.background = color;
+    var nm = document.createElement('span');
+    nm.className = 'alloc-name';
+    nm.textContent = a.label;
+    var am = document.createElement('span');
+    am.className = 'alloc-amt';
+    am.textContent = fmtMoney.format(a.amount);
+    li.appendChild(sw); li.appendChild(nm); li.appendChild(am);
+    list.appendChild(li);
+    aria.push(a.label + ' ' + fmtMoney.format(a.amount));
+  });
+  bar.setAttribute('aria-label', 'Included benefits: ' + aria.join(', '));
 }
 
 function loadData(){
