@@ -16,5 +16,22 @@
       "label": "Service Allocation - National Office",
       "amount": 1225
     }
+  ],
+  "budget": [
+    {
+      "label": "Salary",
+      "monthly": 5470,
+      "yearly": 65635
+    },
+    {
+      "label": "Benefits",
+      "monthly": 3690,
+      "yearly": 44280
+    },
+    {
+      "label": "Expenses",
+      "monthly": 973,
+      "yearly": 11676
+    }
   ]
 }
