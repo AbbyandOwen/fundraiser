@@ -190,6 +190,64 @@ form{
   text-align:center;
 }
 .view-link a{ color:var(--ink-soft); }
+
+.alloc-rows{ display:flex; flex-direction:column; gap:8px; }
+.alloc-row{
+  display:grid;
+  grid-template-columns:1fr 96px 36px;
+  gap:8px;
+  align-items:center;
+}
+.alloc-row input{
+  font-family:'Karla',sans-serif;
+  font-size:15px;
+  font-weight:500;
+  color:var(--ink);
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:10px 12px;
+  font-variant-numeric:tabular-nums;
+  width:100%;
+  min-width:0;
+}
+.alloc-row input:focus-visible,
+.icon-btn:focus-visible,
+.ghost-btn:focus-visible{
+  outline:2px solid var(--focus);
+  outline-offset:1px;
+}
+.icon-btn{
+  font-size:20px;
+  line-height:1;
+  color:var(--ink-soft);
+  background:none;
+  border:1px solid var(--line);
+  border-radius:10px;
+  height:40px;
+  cursor:pointer;
+}
+.icon-btn:hover{ color:var(--ember); border-color:var(--ember); }
+.alloc-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.ghost-btn{
+  font-family:'Karla',sans-serif;
+  font-weight:700;
+  font-size:13px;
+  color:var(--moss);
+  background:none;
+  border:1px dashed var(--moss);
+  border-radius:10px;
+  padding:9px 14px;
+  cursor:pointer;
+}
+.ghost-btn:hover{ color:var(--amber-deep); border-color:var(--amber-deep); }
+.alloc-total-hint{ font-size:13px; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
 </style>
 </head>
 <body>
@@ -227,6 +285,18 @@ form{
           <label for="fGoal">Goal</label>
           <input id="fGoal" type="number" min="1" step="1" inputmode="decimal" required>
         </div>
+      </div>
+
+      <hr class="divider">
+
+      <div class="field">
+        <label>Included benefits</label>
+        <span class="hint">One line per benefit with its dollar amount. These appear on the tracker as a breakdown. Leave empty to hide the section.</span>
+      </div>
+      <div class="alloc-rows" id="allocRows"></div>
+      <div class="alloc-foot">
+        <button type="button" class="ghost-btn" id="addAlloc">+ Add a line</button>
+        <span class="alloc-total-hint" id="allocTotalHint"></span>
       </div>
 
       <button type="submit" class="save-btn" id="saveBtn">Save &amp; publish</button>
@@ -272,6 +342,72 @@ function setStatus(text, kind){
   statusEl.className = 'status' + (kind ? ' is-' + kind : '');
 }
 
+var allocRowsEl = document.getElementById('allocRows');
+var allocTotalHint = document.getElementById('allocTotalHint');
+var allocLoaded = false;
+var fmtMoney = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD', maximumFractionDigits:0 });
+
+function updateAllocTotal(){
+  var total = 0, n = 0;
+  Array.prototype.forEach.call(allocRowsEl.children, function(row){
+    var v = parseFloat(row.querySelector('input[type=number]').value);
+    if (v > 0){ total += v; n++; }
+  });
+  var goal = parseFloat(goalEl.value);
+  allocTotalHint.textContent = n ? ('Total ' + fmtMoney.format(total) + (goal > 0 ? ' \u00b7 ' + Math.round(total / goal * 100) + '% of goal' : '')) : '';
+}
+
+function addAllocRow(label, amount){
+  var row = document.createElement('div');
+  row.className = 'alloc-row';
+  var l = document.createElement('input');
+  l.type = 'text'; l.maxLength = 80; l.placeholder = 'Benefit name';
+  l.setAttribute('aria-label', 'Benefit name');
+  l.value = label || '';
+  var am = document.createElement('input');
+  am.type = 'number'; am.min = '0'; am.step = '1'; am.inputMode = 'decimal'; am.placeholder = 'Amount';
+  am.setAttribute('aria-label', 'Amount in dollars');
+  am.value = (amount === undefined || amount === null) ? '' : amount;
+  var x = document.createElement('button');
+  x.type = 'button'; x.className = 'icon-btn'; x.textContent = '\u00d7';
+  x.setAttribute('aria-label', 'Remove this line');
+  am.addEventListener('input', updateAllocTotal);
+  x.addEventListener('click', function(){ row.remove(); updateAllocTotal(); });
+  row.appendChild(l); row.appendChild(am); row.appendChild(x);
+  allocRowsEl.appendChild(row);
+  updateAllocTotal();
+  return l;
+}
+
+function setAllocRows(items){
+  allocRowsEl.textContent = '';
+  (items || []).forEach(function(i){ addAllocRow(i.label, i.amount); });
+  allocLoaded = true;
+  updateAllocTotal();
+}
+
+// returns an array, or null (and sets an error status) if a line is invalid
+function readAllocRows(){
+  var items = [];
+  var rows = Array.prototype.slice.call(allocRowsEl.children);
+  for (var i = 0; i < rows.length; i++){
+    var label = rows[i].querySelector('input[type=text]').value.trim();
+    var raw = rows[i].querySelector('input[type=number]').value;
+    if (!label && raw === '') continue;
+    var amt = parseFloat(raw);
+    if (!label){ setStatus('Give every benefit line a name, or remove the empty one.', 'error'); return null; }
+    if (!(amt >= 0)){ setStatus('Enter a dollar amount for \u201c' + label + '\u201d.', 'error'); return null; }
+    items.push({ label: label, amount: amt });
+  }
+  return items;
+}
+
+document.getElementById('addAlloc').addEventListener('click', function(){
+  allocLoaded = true;
+  addAllocRow('', null).focus();
+});
+goalEl.addEventListener('input', updateAllocTotal);
+
 function loadCurrent(){
   var token = tokenEl.value.trim();
   if (!token){ return; }
@@ -286,6 +422,7 @@ function loadCurrent(){
     nameEl.value = content.title;
     raisedEl.value = content.raised;
     goalEl.value = content.goal;
+    setAllocRows(content.allocations);
     setStatus('');
   }).catch(function(err){
     if (err && err.status === 401){
@@ -320,15 +457,11 @@ form.addEventListener('submit', function(ev){
     else localStorage.removeItem(TOKEN_KEY);
   } catch (e) {}
 
+  var allocItems = readAllocRows();
+  if (allocItems === null) return;
+
   saveBtn.disabled = true;
   setStatus('Publishing…');
-
-  var newState = {
-    title: name,
-    raised: raised,
-    goal: goal,
-    updatedAt: new Date().toISOString()
-  };
 
   fetch(API, {
     headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' }
@@ -336,6 +469,17 @@ form.addEventListener('submit', function(ev){
     if (!r.ok) throw { status: r.status };
     return r.json();
   }).then(function(current){
+    var existing = {};
+    try { existing = JSON.parse(b64DecodeUtf8(current.content.replace(/\n/g, ''))); } catch (e) {}
+    var newState = Object.assign({}, existing, {
+      title: name,
+      raised: raised,
+      goal: goal,
+      updatedAt: new Date().toISOString()
+    });
+    // Only overwrite the benefits list if this page actually loaded/edited it,
+    // so saving can never wipe it by accident.
+    if (allocLoaded) newState.allocations = allocItems;
     var body = {
       message: 'Update data.json via admin page',
       content: b64EncodeUtf8(JSON.stringify(newState, null, 2) + '\n'),
