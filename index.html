@@ -292,7 +292,7 @@ h1.title{
 .budget-table th:nth-child(3){ width:96px; }
 .budget-table td{
   padding:11px 0;
-  vertical-align:top;
+  vertical-align:middle;
   border-top:1px solid var(--line);
 }
 .budget-table td.num{
@@ -303,20 +303,15 @@ h1.title{
   padding-left:12px;
 }
 .budget-table td.yr{ color:var(--ink-soft); font-weight:500; }
-.budget-name{ font-size:14px; font-weight:500; line-height:1.35; }
-.budget-track{
-  margin-top:8px;
-  height:6px;
-  border-radius:999px;
-  background:var(--paper);
-  border:1px solid var(--line);
-  overflow:hidden;
+.budget-name{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:14px;
+  font-weight:500;
+  line-height:1.35;
 }
-.budget-fill{
-  height:100%;
-  background:var(--moss);
-  border-radius:999px;
-}
+.budget-name .alloc-swatch{ flex:none; }
 </style>
 </head>
 <body>
@@ -353,6 +348,7 @@ h1.title{
     <section class="budget" id="budget" hidden aria-labelledby="budgetTitle">
       <div class="eyebrow" id="budgetTitle">Where the goal goes</div>
       <div class="budget-total" id="budgetTotal"></div>
+      <div class="alloc-bar" id="budgetBar" role="img"></div>
       <table class="budget-table">
         <thead><tr><th scope="col">Category</th><th scope="col">Monthly</th><th scope="col">Yearly</th></tr></thead>
         <tbody id="budgetBody"></tbody>
@@ -428,23 +424,32 @@ function renderBudget(state){
   totalEl.appendChild(small);
 
   var body = document.getElementById('budgetBody');
+  var bar = document.getElementById('budgetBar');
   body.textContent = '';
-  items.forEach(function(b){
+  bar.textContent = '';
+  var aria = [];
+  items.forEach(function(b, idx){
+    var color = 'var(--seg' + ((idx % 6) + 1) + ')';
+    var seg = document.createElement('div');
+    seg.className = 'alloc-seg';
+    seg.style.flexGrow = b.monthly;
+    seg.style.background = color;
+    bar.appendChild(seg);
+    aria.push(b.label + ' ' + fmtMoney.format(b.monthly));
     var yearly = (typeof b.yearly === 'number') ? b.yearly : b.monthly * 12;
     var tr = document.createElement('tr');
 
     var nameTd = document.createElement('td');
     var nm = document.createElement('div');
     nm.className = 'budget-name';
-    nm.textContent = b.label;
-    var track = document.createElement('div');
-    track.className = 'budget-track';
-    var fill = document.createElement('div');
-    fill.className = 'budget-fill';
-    fill.style.width = (total > 0 ? (b.monthly / total * 100) : 0).toFixed(1) + '%';
-    track.appendChild(fill);
+    var sw = document.createElement('span');
+    sw.className = 'alloc-swatch';
+    sw.style.background = color;
+    var lbl = document.createElement('span');
+    lbl.textContent = b.label;
+    nm.appendChild(sw);
+    nm.appendChild(lbl);
     nameTd.appendChild(nm);
-    nameTd.appendChild(track);
 
     var mTd = document.createElement('td');
     mTd.className = 'num';
@@ -456,6 +461,7 @@ function renderBudget(state){
     tr.appendChild(nameTd); tr.appendChild(mTd); tr.appendChild(yTd);
     body.appendChild(tr);
   });
+  bar.setAttribute('aria-label', 'Monthly budget: ' + aria.join(', '));
 }
 
 var allocSig = '';
@@ -483,7 +489,7 @@ function renderAlloc(state){
   list.textContent = '';
   var aria = [];
   items.forEach(function(a, i){
-    var color = 'var(--seg' + ((i % 6) + 1) + ')';
+    var color = 'var(--seg' + (((i + 3) % 6) + 1) + ')';
     var seg = document.createElement('div');
     seg.className = 'alloc-seg';
     seg.style.flexGrow = a.amount;
